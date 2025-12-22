@@ -1,0 +1,180 @@
+import React, { useCallback, useState } from "react";
+import { Upload, FileText, X, CheckCircle, Download, FileDown } from "lucide-react";
+import { cn } from "@/lib/utils";
+import Papa from "papaparse";
+import { useToast } from "@/hooks/use-toast";
+import { Button } from "@/components/ui/button";
+
+interface FileUploadProps {
+  onDataParsed: (data: any[]) => void;
+  onReset: () => void;
+}
+
+export function FileUpload({ onDataParsed, onReset }: FileUploadProps) {
+  const [isDragging, setIsDragging] = useState(false);
+  const [file, setFile] = useState<File | null>(null);
+  const { toast } = useToast();
+
+  const handleDragOver = useCallback((e: React.DragEvent) => {
+    e.preventDefault();
+    setIsDragging(true);
+  }, []);
+
+  const handleDragLeave = useCallback((e: React.DragEvent) => {
+    e.preventDefault();
+    setIsDragging(false);
+  }, []);
+
+  const processFile = useCallback((file: File) => {
+    if (file.type !== "text/csv" && !file.name.endsWith(".csv")) {
+      toast({
+        variant: "destructive",
+        title: "Invalid file type",
+        description: "Please upload a CSV file.",
+      });
+      return;
+    }
+
+    setFile(file);
+
+    Papa.parse(file, {
+      header: true,
+      skipEmptyLines: true,
+      complete: (results) => {
+        if (results.errors.length > 0) {
+          toast({
+            variant: "destructive",
+            title: "Error parsing CSV",
+            description: "Check the console for details.",
+          });
+          console.error(results.errors);
+        }
+        onDataParsed(results.data);
+        toast({
+          title: "File parsed successfully",
+          description: `Loaded ${results.data.length} rows.`,
+        });
+      },
+      error: (error) => {
+        toast({
+          variant: "destructive",
+          title: "Error reading file",
+          description: error.message,
+        });
+      },
+    });
+  }, [onDataParsed, toast]);
+
+  const handleDrop = useCallback((e: React.DragEvent) => {
+    e.preventDefault();
+    setIsDragging(false);
+    const droppedFile = e.dataTransfer.files[0];
+    if (droppedFile) {
+      processFile(droppedFile);
+    }
+  }, [processFile]);
+
+  const handleFileSelect = useCallback((e: React.ChangeEvent<HTMLInputElement>) => {
+    const selectedFile = e.target.files?.[0];
+    if (selectedFile) {
+      processFile(selectedFile);
+    }
+  }, [processFile]);
+
+  const removeFile = useCallback(() => {
+    setFile(null);
+    onReset();
+  }, [onReset]);
+
+  const downloadTemplate = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    const headers = ["Question", "ChoiceA", "ChoiceB", "ChoiceC", "ChoiceD", "Correct", "Explanation", "Tags", "Batch"];
+    const sampleRow = ["What is the capital of France?", "London", "Berlin", "Paris", "Madrid", "C", "Paris is the capital.", "Geography", "Batch1"];
+    const csvContent = [headers.join(","), sampleRow.join(",")].join("\n");
+    const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.setAttribute("download", "anki_template.csv");
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+  };
+
+  if (file) {
+    return (
+      <div className="w-full p-6 border-2 border-dashed border-primary/20 bg-primary/5 rounded-xl flex items-center justify-between animate-in fade-in zoom-in-95 duration-200">
+        <div className="flex items-center gap-4">
+          <div className="h-12 w-12 rounded-full bg-primary/10 flex items-center justify-center text-primary">
+            <FileText className="h-6 w-6" />
+          </div>
+          <div>
+            <p className="font-medium text-foreground">{file.name}</p>
+            <p className="text-sm text-muted-foreground">{(file.size / 1024).toFixed(1)} KB</p>
+          </div>
+        </div>
+        <button
+          onClick={removeFile}
+          className="p-2 hover:bg-destructive/10 text-muted-foreground hover:text-destructive rounded-full transition-colors"
+        >
+          <X className="h-5 w-5" />
+        </button>
+      </div>
+    );
+  }
+
+  return (
+    <div
+      onDragOver={handleDragOver}
+      onDragLeave={handleDragLeave}
+      onDrop={handleDrop}
+      className={cn(
+        "relative group w-full h-64 border-2 border-dashed rounded-xl flex flex-col items-center justify-center transition-all duration-200 cursor-pointer overflow-hidden bg-card",
+        isDragging
+          ? "border-primary bg-primary/5 scale-[1.01]"
+          : "border-border hover:border-primary/50 hover:bg-muted/50"
+      )}
+    >
+      <input
+        type="file"
+        accept=".csv"
+        onChange={handleFileSelect}
+        className="absolute inset-0 w-full h-full opacity-0 cursor-pointer z-10"
+      />
+      
+      <div className="flex flex-col items-center gap-4 text-center p-6 transition-transform duration-200 group-hover:-translate-y-1">
+        <div className={cn(
+          "h-16 w-16 rounded-full flex items-center justify-center transition-colors duration-200",
+          isDragging ? "bg-primary text-white" : "bg-primary/10 text-primary group-hover:bg-primary group-hover:text-white"
+        )}>
+          <Upload className="h-8 w-8" />
+        </div>
+        <div className="space-y-1">
+          <p className="text-lg font-semibold text-foreground">
+            {isDragging ? "Drop CSV here" : "Upload CSV file"}
+          </p>
+          <p className="text-sm text-muted-foreground max-w-xs mx-auto">
+            Drag and drop your file here, or click to browse.
+          </p>
+        </div>
+      </div>
+      
+      <div className="absolute bottom-4 left-0 right-0 flex items-center justify-center gap-4 px-4 pointer-events-none">
+        <div className="flex items-center gap-2 text-xs text-muted-foreground/60">
+          <CheckCircle className="h-3 w-3" />
+          <span>Expects: Question, Choices A-D, Correct...</span>
+        </div>
+      </div>
+
+       <Button 
+          variant="outline" 
+          size="sm" 
+          className="absolute top-4 right-4 z-20 h-8 text-xs bg-background/80 backdrop-blur-sm pointer-events-auto"
+          onClick={downloadTemplate}
+        >
+          <FileDown className="w-3 h-3 mr-2" />
+          Template
+        </Button>
+    </div>
+  );
+}

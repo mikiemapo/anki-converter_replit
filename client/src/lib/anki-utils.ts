@@ -20,15 +20,19 @@ export interface AnkiCard {
   errors: string[];
 }
 
+// Support both formats: ChoiceA/ChoiceB/ChoiceC/ChoiceD or A/B/C/D
 export const REQUIRED_COLUMNS = [
   "Question",
-  "A",
-  "B",
-  "C",
-  "D",
   "Correct",
   "Explanation",
 ];
+
+export const CHOICE_COLUMNS = {
+  A: ["ChoiceA", "A"],
+  B: ["ChoiceB", "B"],
+  C: ["ChoiceC", "C"],
+  D: ["ChoiceD", "D"],
+};
 
 // Anki MCQ model template
 export const MCQ_MODEL = {
@@ -104,12 +108,17 @@ export function validateRow(row: any): { isValid: boolean; errors: string[] } {
   const errors: string[] = [];
 
   // Map old field names to new ones for backward compatibility
+  const A = row.ChoiceA || row.A || "";
+  const B = row.ChoiceB || row.B || "";
+  const C = row.ChoiceC || row.C || "";
+  const D = row.ChoiceD || row.D || "";
+
   const mappedRow = {
     Question: row.Question || "",
-    A: row.ChoiceA || row.A || "",
-    B: row.ChoiceB || row.B || "",
-    C: row.ChoiceC || row.C || "",
-    D: row.ChoiceD || row.D || "",
+    A,
+    B,
+    C,
+    D,
     Correct: row.Correct || "",
     Explanation: row.Explanation || "",
     Tags: row.Tags || "",
@@ -117,13 +126,19 @@ export function validateRow(row: any): { isValid: boolean; errors: string[] } {
     Batch: row.Batch || "",
   };
 
-  // Check required fields
+  // Check required text fields
   for (const field of REQUIRED_COLUMNS) {
     if (!mappedRow[field as keyof typeof mappedRow] || 
         (mappedRow[field as keyof typeof mappedRow] as string).trim() === "") {
       errors.push(`Missing ${field}`);
     }
   }
+
+  // Check choice fields (either ChoiceA/B/C/D or A/B/C/D format)
+  if (!A || A.trim() === "") errors.push(`Missing choice for A (or ChoiceA column)`);
+  if (!B || B.trim() === "") errors.push(`Missing choice for B (or ChoiceB column)`);
+  if (!C || C.trim() === "") errors.push(`Missing choice for C (or ChoiceC column)`);
+  if (!D || D.trim() === "") errors.push(`Missing choice for D (or ChoiceD column)`);
 
   // Validate Correct answer is one of A, B, C, D
   if (mappedRow.Correct) {

@@ -2,6 +2,7 @@ import type { Express } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
 import { generateAnkiPackage, type AnkiCardData } from "./anki-generator";
+import { log } from "./index";
 
 export async function registerRoutes(
   httpServer: Server,
@@ -19,6 +20,11 @@ export async function registerRoutes(
         return res.status(400).json({ error: "Missing or empty cards array" });
       }
 
+      log(
+        `Generating .apkg for deck "${deckName}" with ${cards.length} cards`,
+        "api"
+      );
+
       // Generate the .apkg file
       const apkgBuffer = await generateAnkiPackage(
         deckName,
@@ -31,12 +37,18 @@ export async function registerRoutes(
       res.setHeader("Content-Type", "application/octet-stream");
       res.setHeader("Content-Disposition", `attachment; filename="${filename}"`);
       res.setHeader("Content-Length", apkgBuffer.length);
+
+      log(`Sending .apkg file (${apkgBuffer.length} bytes)`, "api");
       res.send(apkgBuffer);
     } catch (error) {
-      console.error("Error generating Anki package:", error);
+      const errorMessage =
+        error instanceof Error ? error.message : String(error);
+      log(`Error generating Anki package: ${errorMessage}`, "api");
+      console.error("Full error:", error);
+
       res.status(500).json({
         error: "Failed to generate Anki package",
-        message: error instanceof Error ? error.message : String(error),
+        message: errorMessage,
       });
     }
   });

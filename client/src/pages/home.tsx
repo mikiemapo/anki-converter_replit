@@ -59,20 +59,54 @@ export default function Home() {
 
     setIsExporting(true);
 
-    await new Promise(resolve => setTimeout(resolve, 1500));
+    try {
+      const validCards = cards.filter(c => c.isValid);
+      
+      const response = await fetch("/api/generate-anki", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          deckName,
+          deckDescription,
+          cards: validCards.map(c => ({
+            Question: c.Question,
+            A: c.A,
+            B: c.B,
+            C: c.C,
+            D: c.D,
+            Correct: c.Correct,
+            Explanation: c.Explanation,
+            Tags: c.Tags,
+            Source: c.Source,
+            Batch: c.Batch,
+          })),
+        }),
+      });
 
-    // Generate the Python script that would create the .apkg file
-    const pythonScript = generatePythonScript(deckName, deckDescription, cards.filter(c => c.isValid));
+      if (!response.ok) {
+        const error = await response.json();
+        throw new Error(error.message || "Failed to generate .apkg file");
+      }
 
-    const blob = new Blob([pythonScript], { type: "text/plain" });
-    saveAs(blob, `generate_${deckName.replace(/\s+/g, '_')}_apkg.py`);
+      const blob = await response.blob();
+      const filename = `${deckName.replace(/\s+/g, "_")}.apkg`;
+      saveAs(blob, filename);
 
-    toast({
-      title: "Script Generated!",
-      description: `Downloaded Python script to generate ${validCount} cards. Run with: python script.py`,
-    });
-
-    setIsExporting(false);
+      toast({
+        title: "Deck Generated Successfully!",
+        description: `Downloaded ${filename} with ${validCount} cards. Ready to import into Anki!`,
+      });
+    } catch (error) {
+      toast({
+        variant: "destructive",
+        title: "Generation Failed",
+        description: error instanceof Error ? error.message : "Unknown error occurred",
+      });
+    } finally {
+      setIsExporting(false);
+    }
   };
 
   const generatePythonScript = (deckName: string, deckDesc: string, cards: AnkiCard[]): string => {
@@ -258,7 +292,7 @@ print(f"✓ Created {output_path} with ${cards.length} cards")
                 disabled={cards.length === 0 || isExporting || validCount === 0}
                 onClick={handleExport}
               >
-                {isExporting ? "Generating..." : "Download Python Script"}
+                {isExporting ? "Generating .apkg..." : "Download .apkg File"}
                 {!isExporting && <Download className="w-4 h-4 ml-2" />}
               </Button>
               {cards.length > 0 && (

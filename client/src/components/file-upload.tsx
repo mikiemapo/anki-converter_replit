@@ -1,5 +1,5 @@
 import React, { useCallback, useState } from "react";
-import { Upload, FileText, X, CheckCircle, Download, FileDown } from "lucide-react";
+import { Upload, FileText, X, CheckCircle, FileDown } from "lucide-react";
 import { cn } from "@/lib/utils";
 import Papa from "papaparse";
 import { useToast } from "@/hooks/use-toast";
@@ -88,8 +88,19 @@ export function FileUpload({ onDataParsed, onReset }: FileUploadProps) {
 
   const downloadTemplate = (e: React.MouseEvent) => {
     e.stopPropagation();
-    const headers = ["Question", "ChoiceA", "ChoiceB", "ChoiceC", "ChoiceD", "Correct", "Explanation", "Tags", "Batch"];
-    const sampleRow = ["What is the capital of France?", "London", "Berlin", "Paris", "Madrid", "C", "Paris is the capital.", "Geography", "Batch1"];
+    const headers = ["Question", "A", "B", "C", "D", "Correct", "Explanation", "Tags", "Source", "Batch"];
+    const sampleRow = [
+      "What is the capital of France?",
+      "London",
+      "Berlin",
+      "Paris",
+      "Madrid",
+      "C",
+      "Paris is the capital and most populous city of France.",
+      "Geography,Europe",
+      "Wikipedia",
+      "Batch1"
+    ];
     const csvContent = [headers.join(","), sampleRow.join(",")].join("\n");
     const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
     const url = URL.createObjectURL(blob);
@@ -99,6 +110,7 @@ export function FileUpload({ onDataParsed, onReset }: FileUploadProps) {
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
+    URL.revokeObjectURL(url);
   };
 
   if (file) {
@@ -162,19 +174,19 @@ export function FileUpload({ onDataParsed, onReset }: FileUploadProps) {
       <div className="absolute bottom-4 left-0 right-0 flex items-center justify-center gap-4 px-4 pointer-events-none">
         <div className="flex items-center gap-2 text-xs text-muted-foreground/60">
           <CheckCircle className="h-3 w-3" />
-          <span>Expects: Question, Choices A-D, Correct...</span>
+          <span>Fields: Question, A, B, C, D, Correct, Explanation, Tags, Source, Batch</span>
         </div>
       </div>
 
-       <Button 
-          variant="outline" 
-          size="sm" 
-          className="absolute top-4 right-4 z-20 h-8 text-xs bg-background/80 backdrop-blur-sm pointer-events-auto"
-          onClick={downloadTemplate}
-        >
-          <FileDown className="w-3 h-3 mr-2" />
-          Template
-        </Button>
+      <Button 
+        variant="outline" 
+        size="sm" 
+        className="absolute top-4 right-4 z-20 h-8 text-xs bg-background/80 backdrop-blur-sm pointer-events-auto"
+        onClick={downloadTemplate}
+      >
+        <FileDown className="w-3 h-3 mr-2" />
+        CSV Template
+      </Button>
     </div>
   );
 }

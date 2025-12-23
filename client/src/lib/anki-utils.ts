@@ -1,82 +1,175 @@
 import CryptoJS from "crypto-js";
 
 export interface AnkiCard {
-  id: string; // Deterministic ID
+  id: string;
   Question: string;
-  ChoiceA: string;
-  ChoiceB: string;
-  ChoiceC: string;
-  ChoiceD: string;
+  A: string;
+  B: string;
+  C: string;
+  D: string;
   Correct: string;
   Explanation: string;
   Tags: string;
+  Source: string;
   Batch: string;
+  isCorrectA: string;
+  isCorrectB: string;
+  isCorrectC: string;
+  isCorrectD: string;
   isValid: boolean;
   errors: string[];
 }
 
 export const REQUIRED_COLUMNS = [
   "Question",
-  "ChoiceA",
-  "ChoiceB",
-  "ChoiceC",
-  "ChoiceD",
+  "A",
+  "B",
+  "C",
+  "D",
   "Correct",
   "Explanation",
-  // Tags and Batch might be optional, but we'll check for them
 ];
 
+// Anki MCQ model template
+export const MCQ_MODEL = {
+  NOTE_TYPE_ID: 1607392310,
+  DECK_ID: 2051212310,
+  MODEL_NAME: "MCQ",
+  FIELDS: [
+    "Question",
+    "A",
+    "B",
+    "C",
+    "D",
+    "Correct",
+    "Explanation",
+    "Tags",
+    "Source",
+    "Batch",
+    "isCorrectA",
+    "isCorrectB",
+    "isCorrectC",
+    "isCorrectD",
+  ],
+  FRONT_TEMPLATE: `<div style="color:#e5e7eb; font-family:system-ui, -apple-system, Segoe UI, Roboto, Arial;">
+  <div style="font-size:20px; margin-bottom:16px;">{{Question}}</div>
+  <div class="choice" data-key="A">A. {{A}}</div>
+  <div class="choice" data-key="B">B. {{B}}</div>
+  <div class="choice" data-key="C">C. {{C}}</div>
+  <div class="choice" data-key="D">D. {{D}}</div>
+</div>`,
+  BACK_TEMPLATE: `<div style="color:#e5e7eb; font-family:system-ui;">
+  <div style="font-size:20px; margin-bottom:16px;">{{Question}}</div>
+
+  <div class="choice {{#isCorrectA}}correct{{/isCorrectA}}" data-key="A">A. {{A}}</div>
+  <div class="choice {{#isCorrectB}}correct{{/isCorrectB}}" data-key="B">B. {{B}}</div>
+  <div class="choice {{#isCorrectC}}correct{{/isCorrectC}}" data-key="C">C. {{C}}</div>
+  <div class="choice {{#isCorrectD}}correct{{/isCorrectD}}" data-key="D">D. {{D}}</div>
+
+  <div style="background:#2ecc71; color:#000; border-radius:6px; padding:12px; margin-top:16px;">
+    <strong>Explanation</strong><br>
+    {{Explanation}}
+  </div>
+</div>`,
+  CSS: `.card {
+  background: linear-gradient(135deg, #0b1220 0%, #111827 50%, #0b1220 100%) !important;
+  color: #e5e7eb;
+  min-height: 100vh;
+  padding: 16px;
+}
+
+.choice {
+  background: #ffffff;
+  color: #0f172a;
+  border:1px solid #0f172a;
+  border-radius:6px;
+  padding:10px 12px;
+  margin:8px 0;
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.18);
+}
+
+.choice.correct {
+  background:#2ecc71 !important;
+  color: #0f172a;
+  border-color:#27ae60;
+}`,
+};
+
 export function generateCardId(card: Partial<AnkiCard>): string {
-  // Create a deterministic ID based on the content
-  const content = `${card.Question}|${card.ChoiceA}|${card.ChoiceB}|${card.ChoiceC}|${card.ChoiceD}`;
+  const content = `${card.Question}|${card.A}|${card.B}|${card.C}|${card.D}`;
   return CryptoJS.SHA256(content).toString(CryptoJS.enc.Hex).substring(0, 16);
 }
 
 export function validateRow(row: any): { isValid: boolean; errors: string[] } {
   const errors: string[] = [];
-  
+
+  // Map old field names to new ones for backward compatibility
+  const mappedRow = {
+    Question: row.Question || "",
+    A: row.ChoiceA || row.A || "",
+    B: row.ChoiceB || row.B || "",
+    C: row.ChoiceC || row.C || "",
+    D: row.ChoiceD || row.D || "",
+    Correct: row.Correct || "",
+    Explanation: row.Explanation || "",
+    Tags: row.Tags || "",
+    Source: row.Source || "",
+    Batch: row.Batch || "",
+  };
+
   // Check required fields
   for (const field of REQUIRED_COLUMNS) {
-    if (!row[field] || row[field].trim() === "") {
-      // Tags and Batch can be optional
-      if (field !== "Tags" && field !== "Batch") {
-        errors.push(`Missing ${field}`);
-      }
+    if (!mappedRow[field as keyof typeof mappedRow] || 
+        (mappedRow[field as keyof typeof mappedRow] as string).trim() === "") {
+      errors.push(`Missing ${field}`);
     }
   }
 
   // Validate Correct answer is one of A, B, C, D
-  if (row.Correct) {
-    const correctUpper = row.Correct.trim().toUpperCase();
+  if (mappedRow.Correct) {
+    const correctUpper = mappedRow.Correct.trim().toUpperCase();
     if (!["A", "B", "C", "D"].includes(correctUpper)) {
-      errors.push(`Invalid 'Correct' value: ${row.Correct} (Must be A, B, C, or D)`);
+      errors.push(`Invalid 'Correct' value: ${mappedRow.Correct} (Must be A, B, C, or D)`);
     }
   }
 
   return {
     isValid: errors.length === 0,
-    errors
+    errors,
   };
 }
 
 export function processData(data: any[]): AnkiCard[] {
   return data.map((row) => {
+    // Map old field names to new ones
+    const A = row.ChoiceA || row.A || "";
+    const B = row.ChoiceB || row.B || "";
+    const C = row.ChoiceC || row.C || "";
+    const D = row.ChoiceD || row.D || "";
+
     const { isValid, errors } = validateRow(row);
-    const id = generateCardId(row);
-    
+    const id = generateCardId({ Question: row.Question, A, B, C, D });
+
+    const correct = (row.Correct || "").trim().toUpperCase();
+
     return {
       id,
       Question: row.Question || "",
-      ChoiceA: row.ChoiceA || "",
-      ChoiceB: row.ChoiceB || "",
-      ChoiceC: row.ChoiceC || "",
-      ChoiceD: row.ChoiceD || "",
-      Correct: row.Correct || "",
+      A,
+      B,
+      C,
+      D,
+      Correct: correct,
       Explanation: row.Explanation || "",
       Tags: row.Tags || "",
+      Source: row.Source || "",
       Batch: row.Batch || "",
+      isCorrectA: correct === "A" ? "1" : "",
+      isCorrectB: correct === "B" ? "1" : "",
+      isCorrectC: correct === "C" ? "1" : "",
+      isCorrectD: correct === "D" ? "1" : "",
       isValid,
-      errors
+      errors,
     };
   });
 }

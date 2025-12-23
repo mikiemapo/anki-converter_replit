@@ -1,6 +1,7 @@
 import React, { useState, useMemo } from "react";
 import { FileUpload } from "@/components/file-upload";
 import { AnkiCard, processData, MCQ_MODEL } from "@/lib/anki-utils";
+import { AnkiCardPreview } from "@/components/anki-card-preview";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -10,7 +11,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Badge } from "@/components/ui/badge";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Download, AlertTriangle, FileUp, Sparkles, Check, Database, Code2 } from "lucide-react";
+import { Download, AlertTriangle, FileUp, Sparkles, Check, Database, Code2, Eye } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { saveAs } from "file-saver";
 import generatedImage from "@assets/generated_images/minimalist_abstract_productivity_shapes_in_indigo_and_slate.png";
@@ -20,6 +21,7 @@ export default function Home() {
   const [deckName, setDeckName] = useState("");
   const [deckDescription, setDeckDescription] = useState("");
   const [isExporting, setIsExporting] = useState(false);
+  const [selectedPreviewCard, setSelectedPreviewCard] = useState<AnkiCard | null>(null);
   const { toast } = useToast();
 
   const handleDataParsed = (data: any[]) => {
@@ -274,8 +276,12 @@ print(f"✓ Created {output_path} with ${cards.length} cards")
         {/* Right Column: Preview & Template */}
         <div className="lg:col-span-8">
           <Tabs defaultValue="preview" className="h-full">
-            <TabsList className="grid w-full grid-cols-2 mb-4">
-              <TabsTrigger value="preview">Card Preview</TabsTrigger>
+            <TabsList className="grid w-full grid-cols-3 mb-4">
+              <TabsTrigger value="preview">Data Preview</TabsTrigger>
+              <TabsTrigger value="card-preview" className="flex items-center gap-2">
+                <Eye className="w-4 h-4" />
+                Card View
+              </TabsTrigger>
               <TabsTrigger value="template" className="flex items-center gap-2">
                 <Code2 className="w-4 h-4" />
                 Template
@@ -366,6 +372,68 @@ print(f"✓ Created {output_path} with ${cards.length} cards")
                         </TableBody>
                       </Table>
                     </ScrollArea>
+                  )}
+                </CardContent>
+              </Card>
+            </TabsContent>
+
+            <TabsContent value="card-preview">
+              <Card className="border-border/50 shadow-sm">
+                <CardHeader>
+                  <CardTitle className="flex items-center gap-2">
+                    <Eye className="w-5 h-5 text-primary" />
+                    Anki Card Rendering
+                  </CardTitle>
+                  <CardDescription>
+                    Live preview showing exactly how your cards will render in Anki
+                  </CardDescription>
+                </CardHeader>
+                <CardContent className="space-y-6">
+                  {cards.length === 0 ? (
+                    <div className="flex items-center justify-center h-64 text-muted-foreground">
+                      <p>Upload a CSV file to see card previews</p>
+                    </div>
+                  ) : (
+                    <>
+                      {!selectedPreviewCard && (
+                        <div className="space-y-2">
+                          <p className="text-sm font-semibold">Select a card to preview:</p>
+                          <div className="grid grid-cols-1 md:grid-cols-2 gap-3 max-h-[300px] overflow-y-auto">
+                            {cards.filter(c => c.isValid).slice(0, 10).map((card, idx) => (
+                              <button
+                                key={idx}
+                                onClick={() => setSelectedPreviewCard(card)}
+                                className="text-left p-3 border border-border rounded-lg hover:bg-primary/10 hover:border-primary/50 transition-colors"
+                              >
+                                <p className="text-sm font-medium truncate">{card.Question}</p>
+                                <Badge variant="outline" className="mt-2 text-xs">
+                                  Answer: {card.Correct}
+                                </Badge>
+                              </button>
+                            ))}
+                          </div>
+                          {cards.filter(c => c.isValid).length > 10 && (
+                            <p className="text-xs text-muted-foreground">
+                              Showing 10 of {cards.filter(c => c.isValid).length} valid cards
+                            </p>
+                          )}
+                        </div>
+                      )}
+                      
+                      {selectedPreviewCard && (
+                        <div>
+                          <Button 
+                            variant="outline" 
+                            size="sm"
+                            onClick={() => setSelectedPreviewCard(null)}
+                            className="mb-4"
+                          >
+                            ← Back to list
+                          </Button>
+                          <AnkiCardPreview card={selectedPreviewCard} />
+                        </div>
+                      )}
+                    </>
                   )}
                 </CardContent>
               </Card>

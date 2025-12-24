@@ -89,19 +89,45 @@ export function FileUpload({ onDataParsed, onReset }: FileUploadProps) {
   const downloadTemplate = (e: React.MouseEvent) => {
     e.stopPropagation();
     const headers = ["Question", "ChoiceA", "ChoiceB", "ChoiceC", "ChoiceD", "Correct", "Explanation", "Tags", "Source", "Batch"];
-    const sampleRow = [
-      "What is the capital of France?",
-      "London",
-      "Berlin",
-      "Paris",
-      "Madrid",
-      "C",
-      "Paris is the capital and most populous city of France.",
-      "Geography;Europe",
-      "Wikipedia",
-      "Batch1"
+    const sampleRows = [
+      [
+        "What is the capital of France?",
+        "London",
+        "Berlin",
+        "Paris",
+        "Madrid",
+        "C",
+        "Paris is the capital and most populous city of France.",
+        "Geography,Europe",
+        "Wikipedia",
+        "Batch1"
+      ],
+      [
+        "You need to allow users to create Azure Logic Apps in a resource group. Which role should be assigned?",
+        "Owner - Full control of all resources",
+        "Contributor - Can create and manage Azure resources including Logic Apps",
+        "Reader - View only access to resources",
+        "Logic App Contributor - Limited to Logic Apps only",
+        "B",
+        "Contributor role allows creation and management of Azure resources including Logic Apps.",
+        "Azure,IAM",
+        "Microsoft",
+        "Batch1"
+      ]
     ];
-    const csvContent = [headers.join(","), `"${sampleRow.join('",')}"`].join("\n");
+    
+    const escapeCsvField = (field: any) => {
+      const str = String(field || "");
+      if (str.includes(",") || str.includes('"') || str.includes("\n")) {
+        return `"${str.replace(/"/g, '""')}"`;
+      }
+      return str;
+    };
+    
+    const headerLine = headers.join(",");
+    const dataLines = sampleRows.map(row => row.map(escapeCsvField).join(",")).join("\n");
+    const csvContent = `${headerLine}\n${dataLines}`;
+    
     const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");

@@ -1,6 +1,7 @@
 import archiver from "archiver";
 import { Writable } from "stream";
 import crypto from "crypto";
+import initSqlJs from "sql.js";
 import { log } from "./index";
 
 export interface AnkiCardData {
@@ -19,118 +20,115 @@ export interface AnkiCardData {
 const NOTE_TYPE_ID = 1607392310;
 const DECK_ID = 2051212310;
 
+let SQL: any = null;
+
+// Initialize SQL.js once
+async function initializeSQL() {
+  if (!SQL) {
+    SQL = await initSqlJs();
+  }
+  return SQL;
+}
+
 export async function generateAnkiPackage(
   deckName: string,
   deckDescription: string,
   cards: AnkiCardData[]
 ): Promise<Buffer> {
-  return new Promise((resolve, reject) => {
-    try {
-      const chunks: Buffer[] = [];
-      const output = new Writable({
-        write(chunk: Buffer, _encoding: string, callback: () => void) {
-          chunks.push(chunk);
-          callback();
-        },
-      });
-
-      const archive = archiver("zip", {
-        zlib: { level: 9 },
-      });
-
-      archive.on("error", (err: Error) => {
-        log(`Archive error: ${err.message}`, "anki-generator");
-        reject(err);
-      });
-
-      output.on("error", (err: Error) => {
-        log(`Output error: ${err.message}`, "anki-generator");
-        reject(err);
-      });
-
-      output.on("finish", () => {
-        const buffer = Buffer.concat(chunks);
-        log(
-          `Successfully generated .apkg file (${buffer.length} bytes)`,
-          "anki-generator"
-        );
-        resolve(buffer);
-      });
-
-      // Generate collection data - using text format that Anki can import
-      const collectionJson = generateCollectionData(deckName, deckDescription, cards);
-      const collectionBuffer = Buffer.from(collectionJson, 'utf-8');
-      const mediaData = JSON.stringify({});
-
-      // Add files to archive
-      archive.append(collectionBuffer, { name: "collection.json" });
-      archive.append(mediaData, { name: "media" });
-      archive.append(Buffer.from(""), { name: "version" });
-
-      archive.finalize();
-      archive.pipe(output);
-    } catch (error) {
-      log(`Error in generateAnkiPackage: ${error}`, "anki-generator");
-      reject(error);
-    }
-  });
-}
-
-function generateCollectionData(
-  deckName: string,
-  deckDescription: string,
-  cards: AnkiCardData[]
-): string {
-  const now = Math.floor(Date.now() / 1000);
-  const nowMs = now * 1000;
-
-  // Build cards with deterministic IDs
-  const notes = cards.map((card, index) => {
-    const noteId = generateNoteId(card, index);
-    const correct = (card.Correct || "").toUpperCase();
+  try {
+    const SQL = await initializeSQL();
     
-    return {
-      id: noteId,
-      guid: crypto.randomUUID(),
-      mid: NOTE_TYPE_ID,
-      mod: now,
-      usn: -1,
-      tags: (card.Tags || "").split(",").map(t => t.trim()).filter(Boolean),
-      fields: [
-        card.Question,
-        card.A,
-        card.B,
-        card.C,
-        card.D,
-        correct,
-        card.Explanation,
-        card.Tags || "",
-        card.Source || "",
-        card.Batch || "",
-        correct === "A" ? "1" : "",
-        correct === "B" ? "1" : "",
-        correct === "C" ? "1" : "",
-        correct === "D" ? "1" : "",
-      ],
-      sfld: card.Question,
-      csum: 0,
-      flags: 0,
-      data: "",
-    };
-  });
+    // Create collection database
+    const db = new SQL.Database();
+    
+    const now = Math.floor(Date.now() / 1000);
+    const nowMs = now * 1000;
 
-  // Build collection structure
-  const collection = {
-    id: 1,
-    crt: now,
-    mod: nowMs,
-    scm: nowMs,
-    ver: 11,
-    dty: 0,
-    usn: -1,
-    ls: 0,
-    conf: {
-      "1": {
+    // Create tables
+    db.run(`
+      CREATE TABLE col (
+        id INTEGER PRIMARY KEY,
+        crt INTEGER,
+        mod INTEGER,
+        scm INTEGER,
+        ver INTEGER,
+        dty INTEGER,
+        usn INTEGER,
+        ls INTEGER,
+        conf TEXT,
+        models TEXT,
+        decks TEXT,
+        dconf TEXT,
+        tags TEXT
+      )
+    `);
+
+    db.run(`
+      CREATE TABLE notes (
+        id INTEGER PRIMARY KEY,
+        guid TEXT,
+        mid INTEGER,
+        mod INTEGER,
+        usn INTEGER,
+        tags TEXT,
+        flds TEXT,
+        sfld TEXT,
+        csum INTEGER,
+        flags INTEGER,
+        data TEXT
+      )
+    `);
+
+    db.run(`
+      CREATE TABLE cards (
+        id INTEGER PRIMARY KEY,
+        nid INTEGER,
+        did INTEGER,
+        ord INTEGER,
+        mod INTEGER,
+        usn INTEGER,
+        type INTEGER,
+        queue INTEGER,
+        due INTEGER,
+        ivl INTEGER,
+        factor INTEGER,
+        reps INTEGER,
+        lapses INTEGER,
+        left INTEGER,
+        odue INTEGER,
+        odid INTEGER,
+        flags INTEGER,
+        data TEXT
+      )
+    `);
+
+    db.run(`
+      CREATE TABLE revlog (
+        id INTEGER PRIMARY KEY,
+        cid INTEGER,
+        usn INTEGER,
+        ease INTEGER,
+        lastIvl INTEGER,
+        nextIvl INTEGER,
+        cardType INTEGER,
+        factor INTEGER,
+        filterRev INTEGER,
+        review INTEGER,
+        time INTEGER
+      )
+    `);
+
+    db.run(`
+      CREATE TABLE graves (
+        usn INTEGER,
+        oid INTEGER,
+        type INTEGER
+      )
+    `);
+
+    // Build conf
+    const confObj = {
+      1: {
         id: 1,
         mod: now,
         name: "Default",
@@ -181,40 +179,10 @@ function generateCollectionData(
         midGradeHard: 1200,
         midGradeFactor: 1500,
       }
-    },
-    decks: {
-      "1": {
-        id: 1,
-        mod: now,
-        name: "Default",
-        usn: -1,
-        lrnToday: [0, 0],
-        revToday: [0, 0],
-        newToday: [0, 0],
-        timeToday: [0, 0],
-        collapsed: false,
-        browserCollapsed: false,
-        desc: "",
-        dyn: 0,
-      },
-      [DECK_ID]: {
-        id: DECK_ID,
-        mod: now,
-        name: deckName,
-        usn: -1,
-        lrnToday: [0, 0],
-        revToday: [0, 0],
-        newToday: [0, 0],
-        timeToday: [0, 0],
-        collapsed: false,
-        browserCollapsed: false,
-        desc: deckDescription || "",
-        dyn: 0,
-      }
-    },
-    dconf: {},
-    tags: {},
-    models: {
+    };
+
+    // Build models
+    const modelsObj = {
       [NOTE_TYPE_ID]: {
         id: NOTE_TYPE_ID,
         name: "MCQ",
@@ -299,12 +267,186 @@ function generateCollectionData(
         latexPost: "\\end{document}",
         latexsvg: false,
       }
-    },
-    notetypes: {},
-    notes: notes,
-  };
+    };
 
-  return JSON.stringify(collection);
+    // Build decks
+    const decksObj = {
+      1: {
+        id: 1,
+        mod: now,
+        name: "Default",
+        usn: -1,
+        lrnToday: [0, 0],
+        revToday: [0, 0],
+        newToday: [0, 0],
+        timeToday: [0, 0],
+        collapsed: false,
+        browserCollapsed: false,
+        desc: "",
+        dyn: 0,
+      },
+      [DECK_ID]: {
+        id: DECK_ID,
+        mod: now,
+        name: deckName,
+        usn: -1,
+        lrnToday: [0, 0],
+        revToday: [0, 0],
+        newToday: [0, 0],
+        timeToday: [0, 0],
+        collapsed: false,
+        browserCollapsed: false,
+        desc: deckDescription || "",
+        dyn: 0,
+      }
+    };
+
+    // Insert collection record
+    db.run(
+      `INSERT INTO col (id, crt, mod, scm, ver, dty, usn, ls, conf, models, decks, dconf, tags)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [
+        1,
+        now,
+        nowMs,
+        nowMs,
+        11,
+        0,
+        -1,
+        0,
+        JSON.stringify(confObj),
+        JSON.stringify(modelsObj),
+        JSON.stringify(decksObj),
+        JSON.stringify({}),
+        JSON.stringify({})
+      ]
+    );
+
+    // Insert notes and cards
+    cards.forEach((card, index) => {
+      const noteId = generateNoteId(card, index);
+      const cardId = noteId * 1000 + index;
+      const correct = (card.Correct || "").toUpperCase();
+
+      const fields = [
+        card.Question,
+        card.A,
+        card.B,
+        card.C,
+        card.D,
+        correct,
+        card.Explanation,
+        card.Tags || "",
+        card.Source || "",
+        card.Batch || "",
+        correct === "A" ? "1" : "",
+        correct === "B" ? "1" : "",
+        correct === "C" ? "1" : "",
+        correct === "D" ? "1" : "",
+      ];
+
+      const tags = (card.Tags || "").split(";").filter((t: string) => t.trim()).join(" ");
+
+      // Insert note
+      db.run(
+        `INSERT INTO notes (id, guid, mid, mod, usn, tags, flds, sfld, csum, flags, data)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        [
+          noteId,
+          crypto.randomUUID(),
+          NOTE_TYPE_ID,
+          now,
+          -1,
+          tags,
+          fields.join("\x1f"),
+          card.Question,
+          0,
+          0,
+          ""
+        ]
+      );
+
+      // Insert card
+      db.run(
+        `INSERT INTO cards (id, nid, did, ord, mod, usn, type, queue, due, ivl, factor, reps, lapses, left, odue, odid, flags, data)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        [
+          cardId,
+          noteId,
+          DECK_ID,
+          0,
+          now,
+          -1,
+          0,
+          0,
+          index,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          ""
+        ]
+      );
+    });
+
+    // Export database to buffer
+    const data = db.export();
+    const collectionBuffer = Buffer.from(data);
+
+    return new Promise((resolve, reject) => {
+      try {
+        const chunks: Buffer[] = [];
+        const output = new Writable({
+          write(chunk: Buffer, _encoding: string, callback: () => void) {
+            chunks.push(chunk);
+            callback();
+          },
+        });
+
+        const archive = archiver("zip", {
+          zlib: { level: 9 },
+        });
+
+        archive.on("error", (err: Error) => {
+          log(`Archive error: ${err.message}`, "anki-generator");
+          reject(err);
+        });
+
+        output.on("error", (err: Error) => {
+          log(`Output error: ${err.message}`, "anki-generator");
+          reject(err);
+        });
+
+        output.on("finish", () => {
+          const buffer = Buffer.concat(chunks);
+          log(
+            `Successfully generated .apkg file (${buffer.length} bytes)`,
+            "anki-generator"
+          );
+          resolve(buffer);
+        });
+
+        const mediaData = JSON.stringify({});
+
+        // Add files to archive
+        archive.append(collectionBuffer, { name: "collection.anki2" });
+        archive.append(mediaData, { name: "media" });
+
+        archive.finalize();
+        archive.pipe(output);
+      } catch (error) {
+        log(`Error creating archive: ${error}`, "anki-generator");
+        reject(error);
+      }
+    });
+  } catch (error) {
+    log(`Error in generateAnkiPackage: ${error}`, "anki-generator");
+    throw error;
+  }
 }
 
 function generateNoteId(card: AnkiCardData, index: number): number {

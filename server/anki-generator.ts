@@ -68,7 +68,7 @@ export async function generateAnkiPackage(
         
         return {
           id: noteId,
-          guid: `note-${noteId}`,
+          guid: `anki-note-${index}-${Date.now()}`,
           mid: NOTE_TYPE_ID,
           mod: now,
           usn: -1,

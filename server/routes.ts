@@ -25,6 +25,18 @@ export async function registerRoutes(
         "api"
       );
 
+      // Validate input cards
+      if (!Array.isArray(cards)) {
+        throw new Error("Cards must be an array");
+      }
+
+      for (let i = 0; i < cards.length; i++) {
+        const card = cards[i];
+        if (!card.Question || !card.A || !card.B || !card.C || !card.D || !card.Correct) {
+          throw new Error(`Card ${i + 1} missing required fields`);
+        }
+      }
+
       // Generate the .apkg file
       const apkgBuffer = await generateAnkiPackage(
         deckName,

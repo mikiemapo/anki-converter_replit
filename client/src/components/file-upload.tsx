@@ -88,7 +88,7 @@ export function FileUpload({ onDataParsed, onReset }: FileUploadProps) {
 
   const downloadTemplate = (e: React.MouseEvent) => {
     e.stopPropagation();
-    const headers = ["Question", "ChoiceA", "ChoiceB", "ChoiceC", "ChoiceD", "Correct", "Explanation", "Tags", "Source", "Batch"];
+    const headers = ["Question", "A", "B", "C", "D", "Correct", "Explanation", "Tags", "Source", "Batch"];
     const sampleRows = [
       [
         "What is the capital of France?",
@@ -98,7 +98,7 @@ export function FileUpload({ onDataParsed, onReset }: FileUploadProps) {
         "Madrid",
         "C",
         "Paris is the capital and most populous city of France.",
-        "Geography,Europe",
+        "Geography;Europe",
         "Wikipedia",
         "Batch1"
       ],
@@ -110,7 +110,7 @@ export function FileUpload({ onDataParsed, onReset }: FileUploadProps) {
         "Logic App Contributor - Limited to Logic Apps only",
         "B",
         "Contributor role allows creation and management of Azure resources including Logic Apps.",
-        "Azure,IAM",
+        "Azure;IAM",
         "Microsoft",
         "Batch1"
       ]
@@ -200,7 +200,7 @@ export function FileUpload({ onDataParsed, onReset }: FileUploadProps) {
       <div className="absolute bottom-4 left-0 right-0 flex items-center justify-center gap-4 px-4 pointer-events-none">
         <div className="flex items-center gap-2 text-xs text-muted-foreground/60">
           <CheckCircle className="h-3 w-3" />
-          <span>Fields: Question, ChoiceA, ChoiceB, ChoiceC, ChoiceD, Correct, Explanation, Tags, Source, Batch</span>
+          <span>Fields: Question, A, B, C, D, Correct, Explanation, Tags, Source, Batch</span>
         </div>
       </div>
 

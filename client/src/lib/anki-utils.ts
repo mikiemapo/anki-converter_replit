@@ -172,29 +172,44 @@ export function validateRow(row: any): { isValid: boolean; errors: string[] } {
 
 export function processData(data: any[]): AnkiCard[] {
   return data.map((row) => {
-    // Map old field names to new ones
-    const A = row.ChoiceA || row.A || "";
-    const B = row.ChoiceB || row.B || "";
-    const C = row.ChoiceC || row.C || "";
-    const D = row.ChoiceD || row.D || "";
+    // Helper to find value case-insensitively (reused logic)
+    const getValue = (keys: string[]) => {
+      for (const key of keys) {
+        if (row[key] !== undefined) return row[key];
+        const rowKey = Object.keys(row).find(k => k.toLowerCase() === key.toLowerCase());
+        if (rowKey && row[rowKey] !== undefined) return row[rowKey];
+      }
+      return "";
+    };
+
+    const A = getValue(["Option_A", "ChoiceA", "A"]);
+    const B = getValue(["Option_B", "ChoiceB", "B"]);
+    const C = getValue(["Option_C", "ChoiceC", "C"]);
+    const D = getValue(["Option_D", "ChoiceD", "D"]);
+    const Question = getValue(["Question"]);
+    const CorrectRaw = getValue(["Correct_Answer", "Correct"]);
+    const Explanation = getValue(["Explanation"]);
+    const Tags = getValue(["Tags"]);
+    const Source = getValue(["Source"]);
+    const Batch = getValue(["Batch"]);
 
     const { isValid, errors } = validateRow(row);
-    const id = generateCardId({ Question: row.Question, A, B, C, D });
+    const id = generateCardId({ Question, A, B, C, D });
 
-    const correct = (row.Correct || "").trim().toUpperCase();
+    const correct = (CorrectRaw || "").trim().toUpperCase();
 
     return {
       id,
-      Question: row.Question || "",
+      Question,
       A,
       B,
       C,
       D,
       Correct: correct,
-      Explanation: row.Explanation || "",
-      Tags: row.Tags || "",
-      Source: row.Source || "",
-      Batch: row.Batch || "",
+      Explanation,
+      Tags,
+      Source,
+      Batch,
       isCorrectA: correct === "A" ? "1" : "",
       isCorrectB: correct === "B" ? "1" : "",
       isCorrectC: correct === "C" ? "1" : "",

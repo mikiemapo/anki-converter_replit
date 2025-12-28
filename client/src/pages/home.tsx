@@ -14,6 +14,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Download, AlertTriangle, FileUp, Sparkles, Check, Database, Code2, Eye } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { saveAs } from "file-saver";
+import { generateAnkiPackage } from "@/lib/anki-generator";
 import generatedImage from "@assets/generated_images/minimalist_abstract_productivity_shapes_in_indigo_and_slate.png";
 
 export default function Home() {
@@ -62,35 +63,8 @@ export default function Home() {
     try {
       const validCards = cards.filter(c => c.isValid);
       
-      const response = await fetch("/api/generate-anki", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          deckName,
-          deckDescription,
-          cards: validCards.map(c => ({
-            Question: c.Question,
-            A: c.A,
-            B: c.B,
-            C: c.C,
-            D: c.D,
-            Correct: c.Correct,
-            Explanation: c.Explanation,
-            Tags: c.Tags,
-            Source: c.Source,
-            Batch: c.Batch,
-          })),
-        }),
-      });
-
-      if (!response.ok) {
-        const error = await response.json();
-        throw new Error(error.message || "Failed to generate .apkg file");
-      }
-
-      const blob = await response.blob();
+      // Use client-side generator
+      const blob = await generateAnkiPackage(deckName, validCards);
       const filename = `${deckName.replace(/\s+/g, "_")}.apkg`;
       saveAs(blob, filename);
 
@@ -99,6 +73,7 @@ export default function Home() {
         description: `Downloaded ${filename} with ${validCount} cards. Ready to import into Anki!`,
       });
     } catch (error) {
+      console.error("Export failed:", error);
       toast({
         variant: "destructive",
         title: "Generation Failed",
@@ -110,103 +85,7 @@ export default function Home() {
   };
 
   const generatePythonScript = (deckName: string, deckDesc: string, cards: AnkiCard[]): string => {
-    const escapedDesc = (deckDesc || "").replace(/"/g, '\\"').replace(/\n/g, '\\n');
-    
-    let cardLines = "";
-    cards.forEach((card, idx) => {
-      cardLines += `    {
-        'Question': ${JSON.stringify(card.Question)},
-        'A': ${JSON.stringify(card.A)},
-        'B': ${JSON.stringify(card.B)},
-        'C': ${JSON.stringify(card.C)},
-        'D': ${JSON.stringify(card.D)},
-        'Correct': '${card.Correct}',
-        'Explanation': ${JSON.stringify(card.Explanation)},
-        'Tags': ${JSON.stringify(card.Tags)},
-        'Source': ${JSON.stringify(card.Source)},
-        'Batch': ${JSON.stringify(card.Batch)},
-    },\n`;
-    });
-
-    return `import genanki
-import csv
-
-DECK_NAME = "${deckName}"
-DECK_ID = ${MCQ_MODEL.DECK_ID}
-NOTE_TYPE_ID = ${MCQ_MODEL.NOTE_TYPE_ID}
-
-main_front_template = r"""${MCQ_MODEL.FRONT_TEMPLATE}"""
-
-main_back_template = r"""${MCQ_MODEL.BACK_TEMPLATE}"""
-
-main_css_style = """${MCQ_MODEL.CSS}"""
-
-mcq_model = genanki.Model(
-  NOTE_TYPE_ID,
-  '${MCQ_MODEL.MODEL_NAME}',
-  fields=[
-    {'name':'Question'},
-    {'name':'A'},
-    {'name':'B'},
-    {'name':'C'},
-    {'name':'D'},
-    {'name':'Correct'},
-    {'name':'Explanation'},
-    {'name':'Tags'},
-    {'name':'Source'},
-    {'name':'Batch'},
-    {'name':'isCorrectA'},
-    {'name':'isCorrectB'},
-    {'name':'isCorrectC'},
-    {'name':'isCorrectD'},
-  ],
-  templates=[
-    {
-      'name': 'Card 1',
-      'qfmt': main_front_template,
-      'afmt': main_back_template,
-    }
-  ],
-  css=main_css_style,
-)
-
-deck = genanki.Deck(DECK_ID, DECK_NAME)
-
-# Pre-populated cards from the web UI
-cards_data = [
-${cardLines}
-]
-
-for row in cards_data:
-  correct_key = (row.get('Correct') or '').strip().upper()
-  note = genanki.Note(
-    model=mcq_model,
-    fields=[
-      row['Question'],
-      row['A'],
-      row['B'],
-      row['C'],
-      row['D'],
-      correct_key,
-      row.get('Explanation', ''),
-      row.get('Tags', ''),
-      row.get('Source', ''),
-      row.get('Batch', ''),
-      '1' if correct_key == 'A' else '',
-      '1' if correct_key == 'B' else '',
-      '1' if correct_key == 'C' else '',
-      '1' if correct_key == 'D' else '',
-    ],
-    tags=row.get('Tags', '').split(',') if row.get('Tags') else [],
-  )
-  deck.add_note(note)
-
-package = genanki.Package(deck)
-package.media_files = []
-output_path = './${deckName.replace(/\s+/g, '_')}.apkg'
-package.write_to_file(output_path)
-print(f"✓ Created {output_path} with ${cards.length} cards")
-`;
+    return "";
   };
 
   return (

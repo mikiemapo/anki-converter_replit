@@ -40,6 +40,14 @@ export function FileUpload({ onDataParsed, onReset }: FileUploadProps) {
     Papa.parse(file, {
       header: true,
       skipEmptyLines: true,
+      encoding: "UTF-8", // Force encoding
+      beforeFirstChunk: (chunk) => {
+        // Strip BOM if present
+        if (chunk.charCodeAt(0) === 0xFEFF) {
+          return chunk.slice(1);
+        }
+        return chunk;
+      },
       transformHeader: (header) => header.trim(),
       complete: (results) => {
         if (results.errors.length > 0) {
@@ -117,6 +125,8 @@ export function FileUpload({ onDataParsed, onReset }: FileUploadProps) {
       ]
     ];
     
+    // Create CSV content with UTF-8 BOM for Excel compatibility
+    const BOM = "\uFEFF";
     const escapeCsvField = (field: any) => {
       const str = String(field || "");
       if (str.includes(",") || str.includes('"') || str.includes("\n")) {
@@ -127,7 +137,7 @@ export function FileUpload({ onDataParsed, onReset }: FileUploadProps) {
     
     const headerLine = headers.join(",");
     const dataLines = sampleRows.map(row => row.map(escapeCsvField).join(",")).join("\n");
-    const csvContent = `${headerLine}\n${dataLines}`;
+    const csvContent = `${BOM}${headerLine}\n${dataLines}`;
     
     const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
     const url = URL.createObjectURL(blob);

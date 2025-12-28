@@ -127,6 +127,14 @@ export default function Home() {
               </CardTitle>
               <CardDescription>
                 Upload your MCQ CSV file.
+                <div className="mt-2 text-xs text-muted-foreground bg-muted p-2 rounded border border-border">
+                  <strong>Excel/Numbers Users:</strong>
+                  <ul className="list-disc pl-4 mt-1 space-y-1">
+                    <li>Save as <strong>CSV (UTF-8)</strong> to avoid special character issues.</li>
+                    <li>Ensure headers match the template.</li>
+                    <li>Use the template button below for a perfect start.</li>
+                  </ul>
+                </div>
               </CardDescription>
             </CardHeader>
             <CardContent>

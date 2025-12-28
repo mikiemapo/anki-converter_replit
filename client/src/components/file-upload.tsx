@@ -40,6 +40,7 @@ export function FileUpload({ onDataParsed, onReset }: FileUploadProps) {
     Papa.parse(file, {
       header: true,
       skipEmptyLines: true,
+      transformHeader: (header) => header.trim(),
       complete: (results) => {
         if (results.errors.length > 0) {
           toast({

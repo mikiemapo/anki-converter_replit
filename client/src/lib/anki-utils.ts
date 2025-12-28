@@ -107,23 +107,39 @@ export function generateCardId(card: Partial<AnkiCard>): string {
 export function validateRow(row: any): { isValid: boolean; errors: string[] } {
   const errors: string[] = [];
 
-  // Map old field names to new ones for backward compatibility
-  const A = row.ChoiceA || row.A || "";
-  const B = row.ChoiceB || row.B || "";
-  const C = row.ChoiceC || row.C || "";
-  const D = row.ChoiceD || row.D || "";
+  // Helper to find value case-insensitively
+  const getValue = (keys: string[]) => {
+    for (const key of keys) {
+      if (row[key] !== undefined) return row[key];
+      // Case-insensitive fallback
+      const rowKey = Object.keys(row).find(k => k.toLowerCase() === key.toLowerCase());
+      if (rowKey && row[rowKey] !== undefined) return row[rowKey];
+    }
+    return "";
+  };
+
+  const A = getValue(["ChoiceA", "A"]);
+  const B = getValue(["ChoiceB", "B"]);
+  const C = getValue(["ChoiceC", "C"]);
+  const D = getValue(["ChoiceD", "D"]);
+  const Question = getValue(["Question"]);
+  const Correct = getValue(["Correct"]);
+  const Explanation = getValue(["Explanation"]);
+  const Tags = getValue(["Tags"]);
+  const Source = getValue(["Source"]);
+  const Batch = getValue(["Batch"]);
 
   const mappedRow = {
-    Question: row.Question || "",
+    Question,
     A,
     B,
     C,
     D,
-    Correct: row.Correct || "",
-    Explanation: row.Explanation || "",
-    Tags: row.Tags || "",
-    Source: row.Source || "",
-    Batch: row.Batch || "",
+    Correct,
+    Explanation,
+    Tags,
+    Source,
+    Batch,
   };
 
   // Check required text fields

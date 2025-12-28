@@ -118,12 +118,12 @@ export function validateRow(row: any): { isValid: boolean; errors: string[] } {
     return "";
   };
 
-  const A = getValue(["ChoiceA", "A"]);
-  const B = getValue(["ChoiceB", "B"]);
-  const C = getValue(["ChoiceC", "C"]);
-  const D = getValue(["ChoiceD", "D"]);
+  const A = getValue(["Option_A", "ChoiceA", "A"]);
+  const B = getValue(["Option_B", "ChoiceB", "B"]);
+  const C = getValue(["Option_C", "ChoiceC", "C"]);
+  const D = getValue(["Option_D", "ChoiceD", "D"]);
   const Question = getValue(["Question"]);
-  const Correct = getValue(["Correct"]);
+  const Correct = getValue(["Correct_Answer", "Correct"]);
   const Explanation = getValue(["Explanation"]);
   const Tags = getValue(["Tags"]);
   const Source = getValue(["Source"]);

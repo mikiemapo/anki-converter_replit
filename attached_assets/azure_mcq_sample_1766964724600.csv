@@ -1,0 +1,14 @@
+Primary_Lesson,Question,Option_A,Option_B,Option_C,Option_D,Correct_Answer,Explanation
+Azure RBAC Roles,You need to allow users to create Azure Logic Apps in a resource group. Which role should be assigned?,Logic App Operator,Reader,Contributor,User Access Administrator,C,Contributor allows creation and management of Azure resources including Logic Apps.
+Azure RBAC Roles,Does assigning the Logic App Operator role allow users to create Logic Apps?,Yes,Only in limited regions,No,Only with custom roles,C,Logic App Operator can only read, enable, and disable Logic Apps.
+Azure RBAC Roles,Does assigning the User Access Administrator role allow users to create Azure Logic Apps?,Yes,No,Only with Contributor permissions,Only at subscription scope,B,User Access Administrator manages access but cannot create resources.
+Microsoft Entra Roles,How do you assign the Application Administrator role to a user?,Add user to admin group,Assign administrative unit,Enable My Staff,Add role assignment,D,Roles are assigned directly to the user via role assignments.
+Microsoft Entra Roles,What permission does the Application Administrator role provide?,Manage all Azure resources,Manage app registrations and enterprise apps,Manage subscriptions only,Manage billing,B,Application Administrator manages application configuration only.
+Resource Group Deployments,Where can you view the ARM template used to deploy resources?,Storage account blade,Virtual machine blade,Resource group deployments,Blob container,C,ARM deployment history is stored at the resource group level.
+Resource Group Deployments,Does the resource group Properties blade show deployment time?,Yes,Only for VMs,No,Only for Bicep templates,C,Deployment timestamps are shown under Deployments, not Properties.
+ARM Templates,What blade shows deployment inputs and outputs?,Properties,Deployments,Locks,Tags,B,Deployments blade contains full ARM deployment details.
+Microsoft Entra Devices,What prevents a user from registering additional devices?,Missing license,Device quota reached,Incorrect role,No custom domain,B,Each user has a maximum device registration limit.
+Microsoft Entra Devices,How do you allow a user to register more devices?,Assign Contributor role,Move to new group,Increase device limit,Add custom domain,C,Device limits are controlled in Entra device settings.
+Resource Locks,Can you move a resource into a read-only locked resource group?,Yes,Only VMs,No,Only storage accounts,C,Read-only locks block resource changes including moves.
+Resource Locks,What does a CanNotDelete lock allow?,Read only access,Modify but not delete,Delete but not modify,No access,B,CanNotDelete allows changes but prevents deletion.
+Resource Management,Does moving a resource change its Azure region?,Yes,Only for VMs,No,Only if subscription changes,C,Resource moves do not change region.

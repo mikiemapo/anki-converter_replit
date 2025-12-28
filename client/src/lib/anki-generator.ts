@@ -1,5 +1,5 @@
 // @ts-ignore
-import initSqlJs from "sql.js";
+// import initSqlJs from "sql.js"; // Removed to use CDN version
 import JSZip from "jszip";
 import { AnkiCard, MCQ_MODEL } from "./anki-utils";
 
@@ -7,7 +7,14 @@ import { AnkiCard, MCQ_MODEL } from "./anki-utils";
 const SEPARATOR = "\x1f"; // Unit separator for Anki fields
 
 export async function generateAnkiPackage(deckName: string, cards: AnkiCard[]): Promise<Blob> {
-  const SQL = await initSqlJs({
+  // Use global initSqlJs from CDN
+  // @ts-ignore
+  if (typeof window.initSqlJs !== 'function') {
+     throw new Error("SQL.js not loaded. Please refresh the page.");
+  }
+  
+  // @ts-ignore
+  const SQL = await window.initSqlJs({
     // Use a CDN for the WASM file to ensure it loads in the browser without complex Vite config
     locateFile: (file: string) => `https://cdnjs.cloudflare.com/ajax/libs/sql.js/1.8.0/${file}`
   });

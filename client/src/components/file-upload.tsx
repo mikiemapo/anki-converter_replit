@@ -37,41 +37,62 @@ export function FileUpload({ onDataParsed, onReset }: FileUploadProps) {
 
     setFile(file);
 
-    Papa.parse(file, {
-      header: true,
-      skipEmptyLines: true,
-      encoding: "UTF-8", // Force encoding
-      beforeFirstChunk: (chunk) => {
-        // Strip BOM if present
-        if (chunk.charCodeAt(0) === 0xFEFF) {
-          return chunk.slice(1);
-        }
-        return chunk;
-      },
-      transformHeader: (header) => header.trim(),
-      complete: (results) => {
-        if (results.errors.length > 0) {
+    const reader = new FileReader();
+    reader.onload = (e) => {
+      const text = e.target?.result as string;
+      if (!text) return;
+
+      // Simple delimiter detection
+      const firstLine = text.split(/\r\n|\r|\n/)[0];
+      const commaCount = (firstLine.match(/,/g) || []).length;
+      const semicolonCount = (firstLine.match(/;/g) || []).length;
+      const tabCount = (firstLine.match(/\t/g) || []).length;
+      
+      let delimiter = ",";
+      if (semicolonCount > commaCount) delimiter = ";";
+      if (tabCount > commaCount && tabCount > semicolonCount) delimiter = "\t";
+
+      Papa.parse(file, {
+        header: true,
+        skipEmptyLines: true,
+        delimiter: delimiter, // Explicitly set detected delimiter
+        encoding: "UTF-8",
+        beforeFirstChunk: (chunk) => {
+          if (chunk.charCodeAt(0) === 0xFEFF) {
+            return chunk.slice(1);
+          }
+          return chunk;
+        },
+        transformHeader: (header) => header.trim(),
+        complete: (results) => {
+          if (results.errors.length > 0) {
+            console.error(results.errors);
+            // Only show error toast if no data was parsed or critical errors
+            if (results.data.length === 0) {
+              toast({
+                variant: "destructive",
+                title: "Error parsing CSV",
+                description: "Check the console for details.",
+              });
+              return;
+            }
+          }
+          onDataParsed(results.data);
+          toast({
+            title: "File parsed successfully",
+            description: `Loaded ${results.data.length} rows.`,
+          });
+        },
+        error: (error) => {
           toast({
             variant: "destructive",
-            title: "Error parsing CSV",
-            description: "Check the console for details.",
+            title: "Error reading file",
+            description: error.message,
           });
-          console.error(results.errors);
-        }
-        onDataParsed(results.data);
-        toast({
-          title: "File parsed successfully",
-          description: `Loaded ${results.data.length} rows.`,
-        });
-      },
-      error: (error) => {
-        toast({
-          variant: "destructive",
-          title: "Error reading file",
-          description: error.message,
-        });
-      },
-    });
+        },
+      });
+    };
+    reader.readAsText(file, "UTF-8");
   }, [onDataParsed, toast]);
 
   const handleDrop = useCallback((e: React.DragEvent) => {

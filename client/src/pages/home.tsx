@@ -1,6 +1,6 @@
 import React, { useState, useMemo } from "react";
 import { FileUpload } from "@/components/file-upload";
-import { AnkiCard, processData, MCQ_MODEL } from "@/lib/anki-utils";
+import { AnkiCard, processData, MCQ_MODEL, shuffleCard } from "@/lib/anki-utils";
 import { AnkiCardPreview } from "@/components/anki-card-preview";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -10,8 +10,9 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/com
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { ScrollArea } from "@/components/ui/scroll-area";
+import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Download, AlertTriangle, FileUp, Sparkles, Check, Database, Code2, Eye } from "lucide-react";
+import { Download, AlertTriangle, FileUp, Sparkles, Check, Database, Code2, Eye, Shuffle } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { saveAs } from "file-saver";
 import { generateAnkiPackage } from "@/lib/anki-generator";
@@ -23,6 +24,7 @@ export default function Home() {
   const [deckDescription, setDeckDescription] = useState("");
   const [isExporting, setIsExporting] = useState(false);
   const [selectedPreviewCard, setSelectedPreviewCard] = useState<AnkiCard | null>(null);
+  const [shouldShuffle, setShouldShuffle] = useState(false);
   const { toast } = useToast();
 
   const handleDataParsed = (data: any[]) => {
@@ -61,8 +63,12 @@ export default function Home() {
     setIsExporting(true);
 
     try {
-      const validCards = cards.filter(c => c.isValid);
+      let validCards = cards.filter(c => c.isValid);
       
+      if (shouldShuffle) {
+        validCards = validCards.map(shuffleCard);
+      }
+
       // Use client-side generator
       const blob = await generateAnkiPackage(deckName, validCards);
       const filename = `${deckName.replace(/\s+/g, "_")}.apkg`;
@@ -70,7 +76,7 @@ export default function Home() {
 
       toast({
         title: "Deck Generated Successfully!",
-        description: `Downloaded ${filename} with ${validCount} cards. Ready to import into Anki!`,
+        description: `Downloaded ${filename} with ${validCount} cards.${shouldShuffle ? " Answers shuffled." : ""}`,
       });
     } catch (error) {
       console.error("Export failed:", error);
@@ -172,8 +178,20 @@ export default function Home() {
                   onChange={(e) => setDeckDescription(e.target.value)}
                 />
               </div>
+
+              <div className="flex items-center space-x-2 border rounded-lg p-3 bg-muted/20">
+                <Switch 
+                  id="shuffle-mode" 
+                  checked={shouldShuffle}
+                  onCheckedChange={setShouldShuffle}
+                />
+                <Label htmlFor="shuffle-mode" className="flex items-center gap-2 cursor-pointer font-normal">
+                  <Shuffle className="w-4 h-4 text-primary" />
+                  <span>Randomize Answer Positions</span>
+                </Label>
+              </div>
               
-              <Button 
+              <Button  
                 className="w-full bg-primary hover:bg-primary/90 text-white shadow-lg shadow-primary/20" 
                 size="lg"
                 disabled={cards.length === 0 || isExporting || validCount === 0}

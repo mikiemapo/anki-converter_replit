@@ -219,3 +219,59 @@ export function processData(data: any[]): AnkiCard[] {
     };
   });
 }
+
+export function shuffleCard(card: AnkiCard): AnkiCard {
+  if (!card.isValid) return card;
+
+  // 1. Get current choices with their original keys
+  const choices = [
+    { key: "A", text: card.A },
+    { key: "B", text: card.B },
+    { key: "C", text: card.C },
+    { key: "D", text: card.D },
+  ];
+
+  // 2. Identify which choice is currently correct
+  const correctKey = card.Correct; // e.g., "B"
+  const correctChoice = choices.find((c) => c.key === correctKey);
+
+  // If we can't find the correct answer (shouldn't happen if valid), return as is
+  if (!correctChoice) return card;
+
+  // 3. Shuffle the choices array (Fisher-Yates shuffle)
+  for (let i = choices.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [choices[i], choices[j]] = [choices[j], choices[i]];
+  }
+
+  // 4. Map back to A, B, C, D fields
+  const newA = choices[0].text;
+  const newB = choices[1].text;
+  const newC = choices[2].text;
+  const newD = choices[3].text;
+
+  // 5. Find where the correct answer moved to
+  // choices[0] is now 'A', choices[1] is 'B', etc.
+  const newCorrectIndex = choices.findIndex((c) => c === correctChoice);
+  const keys = ["A", "B", "C", "D"];
+  const newCorrect = keys[newCorrectIndex];
+
+  // 6. Return new card
+  return {
+    ...card,
+    A: newA,
+    B: newB,
+    C: newC,
+    D: newD,
+    Correct: newCorrect,
+    isCorrectA: newCorrect === "A" ? "1" : "",
+    isCorrectB: newCorrect === "B" ? "1" : "",
+    isCorrectC: newCorrect === "C" ? "1" : "",
+    isCorrectD: newCorrect === "D" ? "1" : "",
+    // Regenerate ID based on new content to be safe (or keep old ID if you want tracking to persist despite shuffle)
+    // Usually Anki handles ID by the first field (Question), which hasn't changed.
+    // But our ID generator uses all fields. Let's keep the ID stable based on Question if possible, 
+    // but the current generator uses all fields. Let's stick to the current generator for consistency.
+    id: generateCardId({ ...card, A: newA, B: newB, C: newC, D: newD }),
+  };
+}

@@ -36,7 +36,15 @@ export default function Home() {
     setCards([]);
     setDeckName("");
     setDeckDescription("");
+    setShouldShuffle(false);
   };
+
+  // Memoize displayed cards to avoid constant re-shuffling on every render
+  // Only re-shuffle when `shouldShuffle` or `cards` changes.
+  const displayedCards = useMemo(() => {
+    if (!shouldShuffle) return cards;
+    return cards.map(c => c.isValid ? shuffleCard(c) : c);
+  }, [cards, shouldShuffle]);
 
   const validCount = useMemo(() => cards.filter(c => c.isValid).length, [cards]);
   const invalidCount = useMemo(() => cards.filter(c => !c.isValid).length, [cards]);
@@ -63,12 +71,8 @@ export default function Home() {
     setIsExporting(true);
 
     try {
-      let validCards = cards.filter(c => c.isValid);
+      const validCards = displayedCards.filter(c => c.isValid);
       
-      if (shouldShuffle) {
-        validCards = validCards.map(shuffleCard);
-      }
-
       // Use client-side generator
       const blob = await generateAnkiPackage(deckName, validCards);
       const filename = `${deckName.replace(/\s+/g, "_")}.apkg`;
@@ -250,7 +254,7 @@ export default function Home() {
                   </div>
                 </CardHeader>
                 <CardContent className="flex-1 p-0 overflow-hidden">
-                  {cards.length === 0 ? (
+                  {displayedCards.length === 0 ? (
                     <div className="h-full flex flex-col items-center justify-center text-muted-foreground p-10 border-t border-dashed">
                       <div className="w-16 h-16 rounded-full bg-muted flex items-center justify-center mb-4">
                         <Database className="w-8 h-8 opacity-20" />
@@ -271,7 +275,7 @@ export default function Home() {
                           </TableRow>
                         </TableHeader>
                         <TableBody>
-                          {cards.map((card, idx) => (
+                          {displayedCards.map((card, idx) => (
                             <TableRow key={idx} className={!card.isValid ? "bg-red-50/50 hover:bg-red-50" : undefined}>
                               <TableCell>
                                 {card.isValid ? (
@@ -298,6 +302,11 @@ export default function Home() {
                               </TableCell>
                               <TableCell className="font-bold text-center text-lg">
                                 {card.Correct}
+                                {card.originalCorrect && card.originalCorrect !== card.Correct && (
+                                  <span className="text-xs text-muted-foreground ml-1 line-through opacity-50 block">
+                                    {card.originalCorrect}
+                                  </span>
+                                )}
                               </TableCell>
                               <TableCell>
                                 <div className="flex flex-wrap gap-1">
@@ -328,7 +337,7 @@ export default function Home() {
                   </CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-6">
-                  {cards.length === 0 ? (
+                  {displayedCards.length === 0 ? (
                     <div className="flex items-center justify-center h-64 text-muted-foreground">
                       <p>Upload a CSV file to see card previews</p>
                     </div>
@@ -338,7 +347,7 @@ export default function Home() {
                         <div className="space-y-2">
                           <p className="text-sm font-semibold">Select a card to preview:</p>
                           <div className="grid grid-cols-1 md:grid-cols-2 gap-3 max-h-[300px] overflow-y-auto">
-                            {cards.filter(c => c.isValid).slice(0, 10).map((card, idx) => (
+                            {displayedCards.filter(c => c.isValid).slice(0, 10).map((card, idx) => (
                               <button
                                 key={idx}
                                 onClick={() => setSelectedPreviewCard(card)}
@@ -351,9 +360,9 @@ export default function Home() {
                               </button>
                             ))}
                           </div>
-                          {cards.filter(c => c.isValid).length > 10 && (
+                          {displayedCards.filter(c => c.isValid).length > 10 && (
                             <p className="text-xs text-muted-foreground">
-                              Showing 10 of {cards.filter(c => c.isValid).length} valid cards
+                              Showing 10 of {displayedCards.filter(c => c.isValid).length} valid cards
                             </p>
                           )}
                         </div>

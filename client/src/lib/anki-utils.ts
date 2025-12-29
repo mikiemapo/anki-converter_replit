@@ -16,6 +16,7 @@ export interface AnkiCard {
   isCorrectB: string;
   isCorrectC: string;
   isCorrectD: string;
+  originalCorrect?: string; // Track original correct answer for shuffling preview
   isValid: boolean;
   errors: string[];
 }
@@ -224,6 +225,10 @@ export function shuffleCard(card: AnkiCard): AnkiCard {
   if (!card.isValid) return card;
 
   // 1. Get current choices with their original keys
+  // Note: If card was already shuffled, card.A is the text of the *current* A.
+  // We want to preserve the "originalCorrect" if it exists, or set it if not.
+  const originalCorrect = card.originalCorrect || card.Correct;
+
   const choices = [
     { key: "A", text: card.A },
     { key: "B", text: card.B },
@@ -239,21 +244,27 @@ export function shuffleCard(card: AnkiCard): AnkiCard {
   if (!correctChoice) return card;
 
   // 3. Shuffle the choices array (Fisher-Yates shuffle)
-  for (let i = choices.length - 1; i > 0; i--) {
+  // We use a seeded-like behavior? No, pure random is fine as user wants to see "randomized spots".
+  // But to avoid re-shuffling on every render, we rely on the component using useMemo or similar.
+  // Wait, if I call shuffleCard on an already shuffled card, it just shuffles again. That's fine.
+  // The 'originalCorrect' field will just track the VERY FIRST correct answer.
+
+  // Copy array before shuffling
+  const shuffled = [...choices];
+  for (let i = shuffled.length - 1; i > 0; i--) {
     const j = Math.floor(Math.random() * (i + 1));
-    [choices[i], choices[j]] = [choices[j], choices[i]];
+    [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
   }
 
   // 4. Map back to A, B, C, D fields
-  const newA = choices[0].text;
-  const newB = choices[1].text;
-  const newC = choices[2].text;
-  const newD = choices[3].text;
+  const newA = shuffled[0].text;
+  const newB = shuffled[1].text;
+  const newC = shuffled[2].text;
+  const newD = shuffled[3].text;
 
   // 5. Find where the correct answer moved to
-  // choices[0] is now 'A', choices[1] is 'B', etc.
-  const newCorrectIndex = choices.findIndex((c) => c === correctChoice);
   const keys = ["A", "B", "C", "D"];
+  const newCorrectIndex = shuffled.findIndex((c) => c === correctChoice);
   const newCorrect = keys[newCorrectIndex];
 
   // 6. Return new card
@@ -264,14 +275,12 @@ export function shuffleCard(card: AnkiCard): AnkiCard {
     C: newC,
     D: newD,
     Correct: newCorrect,
+    originalCorrect: originalCorrect, // Preserve or set original
     isCorrectA: newCorrect === "A" ? "1" : "",
     isCorrectB: newCorrect === "B" ? "1" : "",
     isCorrectC: newCorrect === "C" ? "1" : "",
     isCorrectD: newCorrect === "D" ? "1" : "",
-    // Regenerate ID based on new content to be safe (or keep old ID if you want tracking to persist despite shuffle)
-    // Usually Anki handles ID by the first field (Question), which hasn't changed.
-    // But our ID generator uses all fields. Let's keep the ID stable based on Question if possible, 
-    // but the current generator uses all fields. Let's stick to the current generator for consistency.
+    // Regenerate ID to reflect new content (or keep old if desired, but unique content usually means unique ID)
     id: generateCardId({ ...card, A: newA, B: newB, C: newC, D: newD }),
   };
 }

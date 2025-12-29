@@ -108,17 +108,36 @@ export function AnkiCardPreview({ card }: AnkiCardPreviewProps) {
             </div>
             
             <div className="mt-6 space-y-3">
+              <div className={`choice ${card.Correct === 'D' ? 'correct' : ''}`}>
+                D. {card.D}
+                {card.originalCorrect && card.originalCorrect === 'D' && card.Correct !== 'D' && (
+                  <span className="inline-block w-2 h-2 bg-green-500/30 rounded-full ml-2" title="Original position"></span>
+                )}
+              </div>
+              
               <div className={`choice ${card.Correct === 'A' ? 'correct' : ''}`}>
                 A. {card.A}
+                {card.originalCorrect && card.originalCorrect === 'A' && card.Correct !== 'A' && (
+                  <span className="inline-block w-2 h-2 bg-green-500/30 rounded-full ml-2" title="Original position"></span>
+                )}
               </div>
               <div className={`choice ${card.Correct === 'B' ? 'correct' : ''}`}>
                 B. {card.B}
+                {card.originalCorrect && card.originalCorrect === 'B' && card.Correct !== 'B' && (
+                  <span className="inline-block w-2 h-2 bg-green-500/30 rounded-full ml-2" title="Original position"></span>
+                )}
               </div>
               <div className={`choice ${card.Correct === 'C' ? 'correct' : ''}`}>
                 C. {card.C}
+                {card.originalCorrect && card.originalCorrect === 'C' && card.Correct !== 'C' && (
+                  <span className="inline-block w-2 h-2 bg-green-500/30 rounded-full ml-2" title="Original position"></span>
+                )}
               </div>
               <div className={`choice ${card.Correct === 'D' ? 'correct' : ''}`}>
                 D. {card.D}
+                {card.originalCorrect && card.originalCorrect === 'D' && card.Correct !== 'D' && (
+                  <span className="inline-block w-2 h-2 bg-green-500/30 rounded-full ml-2" title="Original position"></span>
+                )}
               </div>
             </div>
 

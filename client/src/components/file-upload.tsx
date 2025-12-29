@@ -39,11 +39,29 @@ export function FileUpload({ onDataParsed, onReset }: FileUploadProps) {
 
     const reader = new FileReader();
     reader.onload = (e) => {
-      const text = e.target?.result as string;
+      let text = e.target?.result as string;
       if (!text) return;
 
-      // Simple delimiter detection
-      const firstLine = text.split(/\r\n|\r|\n/)[0];
+      // Detect and strip initial non-header lines (e.g., sheet names)
+      const lines = text.split(/\r\n|\r|\n/);
+      let headerRowIndex = 0;
+      
+      // Look for the header line containing typical columns
+      for (let i = 0; i < Math.min(lines.length, 10); i++) {
+        const line = lines[i].toLowerCase();
+        if (line.includes("question") && (line.includes("correct") || line.includes("explanation") || line.includes("tags"))) {
+          headerRowIndex = i;
+          break;
+        }
+      }
+
+      // Reconstruct text starting from the found header
+      if (headerRowIndex > 0) {
+        text = lines.slice(headerRowIndex).join("\n");
+      }
+
+      // Simple delimiter detection using the (potentially new) first line
+      const firstLine = lines[headerRowIndex] || "";
       const commaCount = (firstLine.match(/,/g) || []).length;
       const semicolonCount = (firstLine.match(/;/g) || []).length;
       const tabCount = (firstLine.match(/\t/g) || []).length;
@@ -52,17 +70,15 @@ export function FileUpload({ onDataParsed, onReset }: FileUploadProps) {
       if (semicolonCount > commaCount) delimiter = ";";
       if (tabCount > commaCount && tabCount > semicolonCount) delimiter = "\t";
 
-      Papa.parse(file, {
+      Papa.parse(text, {
         header: true,
         skipEmptyLines: true,
         delimiter: delimiter, // Explicitly set detected delimiter
         encoding: "UTF-8",
-        beforeFirstChunk: (chunk) => {
-          if (chunk.charCodeAt(0) === 0xFEFF) {
-            return chunk.slice(1);
-          }
-          return chunk;
-        },
+        // No beforeFirstChunk needed since we manually stripped lines, but kept for BOM just in case it wasn't stripped above
+        // Actually, slicing lines above handles BOM implicitly if header is line 0. 
+        // If header is > 0, BOM is gone with line 0.
+        // But safe to leave transformHeader.
         transformHeader: (header) => header.trim(),
         complete: (results) => {
           if (results.errors.length > 0) {

@@ -1,0 +1,7 @@
+anki_template (8)
+Question,A,B,C,D,Correct,Explanation,Tags,Source,Batch
+What is the capital of France?,London,Berlin,Paris,Madrid,C,Paris is the capital and most populous city of France.,Geography;Europe,Wikipedia,Batch1
+What is the capital of USA,Washington,Berlin,Madrid,London,A,Washington is the capital and most populous city of France.,Geography;Europe,Wikipedia,Batch1
+You need to allow users to create Azure Logic Apps in a resource group. Which role should be assigned?,Owner - Full control of all resources,Contributor - Can create and manage Azure resources including Logic Apps,Reader - View only access to resources,Logic App Contributor - Limited to Logic Apps only,B,Contributor role allows creation and management of Azure resources including Logic Apps.,Azure;IAM,Microsoft,Batch1
+Why can an RBAC role assignment fail silently ,Contributor - Can create and manage Azure resources including Logic Apps,Owner - Full control of all resources,It does not allow service principal members,It conflicts with CA,C,"M365 Groups cannot contain service principals, which causes RBAC assignments targeting them to fail silently. Security groups must be used for non-human identity assignments",Azure;IAM,Microsoft,Batch1
+This is a test ,Option wrong,Option wrong ,Option wrong,Take this one,D,Explanations ,Test,Test,Batch1
